@@ -1,0 +1,9 @@
+{
+  "name": "incident-impact-check",
+  "description": "Check whether a security incident or supply-chain compromise affects your repositories (dependencies, CI, IaC, SaaS usage)",
+  "version": "0.1.0",
+  "author": {
+    "name": "Poksha"
+  },
+  "license": "MIT"
+}

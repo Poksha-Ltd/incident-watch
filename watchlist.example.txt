@@ -1,0 +1,16 @@
+# ウォッチリストの例（1行1語、# 以降はコメント）
+#
+# 実際のウォッチリストは公開リポジトリに置かず、GitHub Actions の
+# Repository variable `WATCHLIST` に入れてください（改行またはカンマ区切り）。
+# ローカルで試すときは watchlist.txt（.gitignore 済み）に書いても読み込みます。
+#
+# 使っている技術スタックを公開すると攻撃対象の手がかりになるため、分けています。
+
+terraform
+hashicorp
+aws-cdk
+next.js
+vercel
+supabase
+github actions
+npm
