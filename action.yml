@@ -1,0 +1,86 @@
+name: Incident Watch
+description: Watch security, supply-chain and SaaS status feeds, triage new items with Claude against your private watchlist, and notify Microsoft Teams.
+author: Poksha
+branding:
+  icon: shield
+  color: orange
+
+inputs:
+  teams-webhook-url:
+    description: Teams Workflows webhook URL. If empty, the card is printed to the log instead of being sent.
+    required: false
+    default: ""
+  anthropic-api-key:
+    description: Claude API key for triage. If empty, items are judged by watchlist matches only.
+    required: false
+    default: ""
+  watchlist:
+    description: Technologies you use, comma separated. Pass it from a secret so it is masked in logs.
+    required: false
+    default: ""
+  min-severity:
+    description: Lowest severity to notify (critical, high, medium, low).
+    required: false
+    default: medium
+  model:
+    description: Claude model used for triage.
+    required: false
+    default: claude-haiku-5-5
+  lookback-hours:
+    description: Ignore items older than this.
+    required: false
+    default: "48"
+  feeds-file:
+    description: Path (in your repository) to your own feeds.yaml. Requires actions/checkout. Defaults to the bundled list.
+    required: false
+    default: ""
+  dry-run:
+    description: Print the card instead of sending it, and do not record items as seen.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Install
+      shell: bash
+      run: npm ci --no-audit --no-fund --prefix "$GITHUB_ACTION_PATH"
+
+    # 既読記事のIDを実行間で引き継ぐ
+    - name: Restore state
+      uses: actions/cache/restore@v4
+      with:
+        path: .incident-watch-state
+        key: incident-watch-state-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: incident-watch-state-
+
+    - name: Run
+      shell: bash
+      env:
+        TEAMS_WEBHOOK_URL: ${{ inputs.teams-webhook-url }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        WATCHLIST: ${{ inputs.watchlist }}
+        MIN_SEVERITY: ${{ inputs.min-severity }}
+        TRIAGE_MODEL: ${{ inputs.model }}
+        LOOKBACK_HOURS: ${{ inputs.lookback-hours }}
+        FEEDS_PATH: ${{ inputs.feeds-file }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        STATE_PATH: .incident-watch-state/seen.json
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        [ -n "$FEEDS_PATH" ] || FEEDS_PATH="$GITHUB_ACTION_PATH/feeds.yaml"
+        export FEEDS_PATH
+        ARGS=""
+        [ "$DRY_RUN" = "true" ] && ARGS="--dry-run"
+        "$GITHUB_ACTION_PATH/node_modules/.bin/tsx" "$GITHUB_ACTION_PATH/src/main.ts" $ARGS
+
+    - name: Save state
+      if: always() && inputs.dry-run != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: .incident-watch-state
+        key: incident-watch-state-${{ github.run_id }}-${{ github.run_attempt }}

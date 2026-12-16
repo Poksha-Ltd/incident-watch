@@ -30,8 +30,8 @@ async function main() {
   const notify = triaged
     .filter((t) => severityAtLeast(t.triage.severity, settings.minSeverity))
     .slice(0, settings.maxNotify);
+  // 公開リポジトリのログは誰でも読めるため、件数だけを出す（記事名や一致した技術名は出さない）
   console.log(`通知: ${notify.length}件（${settings.minSeverity} 以上）`);
-  for (const t of notify) console.log(`  [${t.triage.severity}] ${t.title}`);
 
   // 取得失敗が全フィードに及んだときだけ通知（一部の失敗はカードの末尾に載せる）
   const shouldPost = notify.length > 0 || (errors.length === feeds.length && feeds.length > 0);
@@ -39,6 +39,7 @@ async function main() {
     const card = buildCard(notify, errors);
     const url = process.env.TEAMS_WEBHOOK_URL;
     if (dryRun || !url) {
+      // 確認用にカードを出す。判定理由（ウォッチリストとの関係）を含むので、非公開リポジトリで実行すること
       console.log(dryRun ? "--dry-run のため送信しません" : "TEAMS_WEBHOOK_URL が未設定のため送信しません");
       console.log(JSON.stringify(card, null, 2));
     } else {

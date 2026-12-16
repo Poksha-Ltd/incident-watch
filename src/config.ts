@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { parse } from "yaml";
 import type { FeedConfig } from "./types.ts";
 
-export async function loadFeeds(path = "feeds.yaml"): Promise<FeedConfig[]> {
+export async function loadFeeds(path = process.env.FEEDS_PATH || "feeds.yaml"): Promise<FeedConfig[]> {
   const doc = parse(await readFile(path, "utf8")) as { feeds?: FeedConfig[] };
   const feeds = doc.feeds ?? [];
   for (const f of feeds) {
