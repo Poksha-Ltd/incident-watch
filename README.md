@@ -64,7 +64,7 @@ npm run watch:dry                        # 送信せずに結果を表示
 ## Claude Code プラグイン
 
 ```bash
-claude plugin marketplace add poksha/incident-watch
+claude plugin marketplace add Poksha-Ltd/incident-watch
 claude plugin install incident-impact-check@poksha-security
 ```
 

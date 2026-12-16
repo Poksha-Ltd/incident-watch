@@ -2,7 +2,7 @@ import Parser from "rss-parser";
 import { createHash } from "node:crypto";
 import type { FeedConfig, Item } from "./types.ts";
 
-const USER_AGENT = "incident-watch (+https://github.com/poksha/incident-watch)";
+const USER_AGENT = "incident-watch (+https://github.com/Poksha-Ltd/incident-watch)";
 const parser = new Parser();
 
 async function fetchText(url: string, headers: Record<string, string> = {}): Promise<string> {
