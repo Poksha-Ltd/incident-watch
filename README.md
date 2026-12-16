@@ -26,7 +26,7 @@ feeds.yaml のフィード ──取得──▶ 既読・期間・ウォッチ�
 Office 365 コネクタの Incoming Webhook は廃止されたため、Teams の **Workflows** を使います。
 
 1. 通知したいチャネルの「…」→「ワークフロー」を開く
-2. テンプレート「Webhook 要求を受信したらチャネルに投稿する」（Post to a channel when a webhook request is received）を選ぶ
+2. 「Webhook」で検索し、Webhook を受け取ってチャネルに投稿するテンプレート（英語表示では "Post to a channel when a webhook request is received"、表示名は環境により異なります）を選ぶ
 3. 投稿先のチームとチャネルを選んで保存し、表示された URL を控える
 
 Workflows の投稿は作成したユーザーに紐づき、Flow bot の名前で表示されます。
