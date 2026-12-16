@@ -1,0 +1,169 @@
+name: Incident Watch
+description: Watch security, supply-chain and SaaS status feeds, check which items affect your repository, open issues and notify Slack or Teams.
+author: Poksha
+branding:
+  icon: shield
+  color: orange
+
+inputs:
+  teams-webhook-url:
+    description: Teams Workflows webhook URL. If neither Teams nor Slack is set, the message is printed to the log instead.
+    required: false
+    default: ""
+  anthropic-federation-rule-id:
+    description: "Workload Identity Federation rule ID (fdrl_...). Recommended over an API key. The calling workflow needs `permissions: id-token: write`."
+    required: false
+    default: ""
+  anthropic-organization-id:
+    description: Anthropic organization ID (used with federation).
+    required: false
+    default: ""
+  anthropic-service-account-id:
+    description: Anthropic service account ID (svac_..., used with federation).
+    required: false
+    default: ""
+  anthropic-workspace-id:
+    description: Anthropic workspace ID (wrkspc_...). Required when the federation rule covers multiple workspaces.
+    required: false
+    default: ""
+  anthropic-api-key:
+    description: Claude API key, if you do not use federation. If neither is set, items are judged by watchlist matches only.
+    required: false
+    default: ""
+  slack-webhook-url:
+    description: Slack Incoming Webhook URL. Optional; can be used together with Teams.
+    required: false
+    default: ""
+  watchlist:
+    description: Extra technologies to watch, comma separated (added to the automatic inventory). Pass it from a secret so it is masked in logs.
+    required: false
+    default: ""
+  auto-inventory:
+    description: Scan the checked-out repository (run actions/checkout first) for dependencies, actions, base images and IaC providers, and watch them.
+    required: false
+    default: "true"
+  impact-min-severity:
+    description: For items at or above this severity that match the repository, check the impact against the repository files.
+    required: false
+    default: high
+  impact-model:
+    description: Claude model used for the impact check.
+    required: false
+    default: claude-sonnet-5-5
+  create-issues:
+    description: "Open a GitHub issue for items that affect (or may affect) the repository. The calling workflow needs `issues: write`."
+    required: false
+    default: "true"
+  label:
+    description: Name shown in notifications. Defaults to the repository name.
+    required: false
+    default: ""
+  min-severity:
+    description: Lowest severity to notify (critical, high, medium, low).
+    required: false
+    default: medium
+  model:
+    description: Claude model used for triage.
+    required: false
+    default: claude-haiku-5-5
+  lookback-hours:
+    description: Ignore items older than this.
+    required: false
+    default: "48"
+  feeds-file:
+    description: Path (in your repository) to your own feeds.yaml. Requires actions/checkout. Defaults to the bundled list.
+    required: false
+    default: ""
+  incident-url:
+    description: Check only this article (URL of a vendor bulletin, status page or news) against the repository, instead of collecting feeds. Use it from workflow_dispatch when you hear about an incident.
+    required: false
+    default: ""
+  dry-run:
+    description: Print the card instead of sending it, and do not record items as seen.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+        # 利用者の Secret を扱うため、依存キャッシュは使わない
+        package-manager-cache: false
+
+    - name: Install
+      shell: bash
+      run: npm ci --no-audit --no-fund --prefix "$GITHUB_ACTION_PATH"
+
+    # 既読記事のIDを実行間で引き継ぐ
+    - name: Restore state
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .incident-watch-state
+        key: incident-watch-state-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: incident-watch-state-
+
+    # Workload Identity Federation: GitHub の OIDC トークンをファイルに書き、SDK が短期トークンに交換する
+    - name: Fetch GitHub OIDC token
+      if: inputs.anthropic-federation-rule-id != ''
+      shell: bash
+      run: |
+        if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+          echo "::error::OIDC トークンを取得できません。呼び出し側のワークフローに 'permissions: id-token: write' を追加してください"
+          exit 1
+        fi
+        node -e '
+          const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL + "&audience=https://api.anthropic.com";
+          fetch(url, { headers: { authorization: "Bearer " + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } })
+            .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+            .then((j) => require("fs").writeFileSync(process.argv[1], j.value, { mode: 0o600 }))
+            .catch((e) => { console.error("::error::OIDC トークンの取得に失敗: " + e.message); process.exit(1); });
+        ' "$RUNNER_TEMP/anthropic-oidc.jwt"
+
+    - name: Run
+      shell: bash
+      env:
+        TEAMS_WEBHOOK_URL: ${{ inputs.teams-webhook-url }}
+        SLACK_WEBHOOK_URL: ${{ inputs.slack-webhook-url }}
+        AUTO_INVENTORY: ${{ inputs.auto-inventory }}
+        IMPACT_MIN_SEVERITY: ${{ inputs.impact-min-severity }}
+        IMPACT_MODEL: ${{ inputs.impact-model }}
+        CREATE_ISSUES: ${{ inputs.create-issues }}
+        LABEL: ${{ inputs.label }}
+        INCIDENT_URL: ${{ inputs.incident-url }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        IW_FEDERATION_RULE_ID: ${{ inputs.anthropic-federation-rule-id }}
+        IW_ORGANIZATION_ID: ${{ inputs.anthropic-organization-id }}
+        IW_SERVICE_ACCOUNT_ID: ${{ inputs.anthropic-service-account-id }}
+        IW_WORKSPACE_ID: ${{ inputs.anthropic-workspace-id }}
+        WATCHLIST: ${{ inputs.watchlist }}
+        MIN_SEVERITY: ${{ inputs.min-severity }}
+        TRIAGE_MODEL: ${{ inputs.model }}
+        LOOKBACK_HOURS: ${{ inputs.lookback-hours }}
+        FEEDS_PATH: ${{ inputs.feeds-file }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        STATE_PATH: .incident-watch-state/seen.json
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        [ -n "$FEEDS_PATH" ] || FEEDS_PATH="$GITHUB_ACTION_PATH/feeds.yaml"
+        export FEEDS_PATH
+        # 空の値を渡すと SDK が誤解するので、設定されているものだけ export する
+        [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+        if [ -n "$IW_FEDERATION_RULE_ID" ]; then
+          export ANTHROPIC_FEDERATION_RULE_ID="$IW_FEDERATION_RULE_ID"
+          export ANTHROPIC_ORGANIZATION_ID="$IW_ORGANIZATION_ID"
+          export ANTHROPIC_SERVICE_ACCOUNT_ID="$IW_SERVICE_ACCOUNT_ID"
+          export ANTHROPIC_IDENTITY_TOKEN_FILE="$RUNNER_TEMP/anthropic-oidc.jwt"
+          [ -z "$IW_WORKSPACE_ID" ] || export ANTHROPIC_WORKSPACE_ID="$IW_WORKSPACE_ID"
+        fi
+        ARGS=""
+        [ "$DRY_RUN" = "true" ] && ARGS="--dry-run"
+        "$GITHUB_ACTION_PATH/node_modules/.bin/tsx" "$GITHUB_ACTION_PATH/src/main.ts" $ARGS
+
+    - name: Save state
+      if: always() && inputs.dry-run != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .incident-watch-state
+        key: incident-watch-state-${{ github.run_id }}-${{ github.run_attempt }}

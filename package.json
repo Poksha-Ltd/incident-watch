@@ -1,0 +1,29 @@
+{
+  "name": "incident-watch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Watch security incident / supply-chain / SaaS status feeds, triage them with Claude against your stack, and notify Microsoft Teams.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Poksha",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "watch": "tsx src/main.ts",
+    "watch:dry": "tsx src/main.ts --dry-run",
+    "check-feeds": "tsx src/check-feeds.ts",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "rss-parser": "^3.13.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

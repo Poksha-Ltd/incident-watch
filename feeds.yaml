@@ -1,0 +1,84 @@
+# 監視するフィードの一覧
+#
+# mode:
+#   all       … 全件を Claude の選別にかける（件数が少なく、ほぼ全部が関心対象のフィード向け）
+#   watchlist … ウォッチリストの語を含む記事だけを選別にかける（件数の多いフィード向け）
+#
+# type:
+#   rss                … RSS 2.0 / RSS 1.0 (RDF) / Atom
+#   github-advisories  … GitHub Advisory Database（REST API、レビュー済みのみ）
+#
+# 追加・変更したら `npm run check-feeds` で取得できるか確認してください。
+
+feeds:
+  # --- 国内の注意喚起・まとめ ---
+  - id: jpcert
+    name: JPCERT/CC 注意喚起
+    type: rss
+    url: https://www.jpcert.or.jp/rss/jpcert.rdf
+    mode: all
+
+  - id: piyolog
+    name: piyolog
+    type: rss
+    url: https://piyolog.hatenadiary.jp/rss
+    mode: all
+
+  - id: publickey
+    name: Publickey
+    type: rss
+    url: https://www.publickey1.jp/atom.xml
+    mode: watchlist
+
+  # --- 海外のセキュリティニュース ---
+  - id: bleepingcomputer
+    name: BleepingComputer
+    type: rss
+    url: https://www.bleepingcomputer.com/feed/
+    mode: watchlist
+
+  - id: hn-supply-chain
+    name: Hacker News (supply chain)
+    type: rss
+    url: https://hnrss.org/newest?q=supply+chain+attack
+    mode: all
+
+  # --- 依存パッケージの脆弱性 ---
+  # 既知の脆弱性は Dependabot に任せるため、既定では無効。
+  # Dependabot を使えない環境では有効にしてください（ウォッチリストに "npm:パッケージ名" の形で語を足すと照合できます）。
+  # - id: ghsa
+  #   name: GitHub Advisory Database
+  #   type: github-advisories
+  #   mode: watchlist
+
+  # --- 利用中サービスのステータスページ ---
+  - id: hashicorp-status
+    name: HashiCorp Status
+    type: rss
+    url: https://status.hashicorp.com/feed.rss
+    mode: all
+
+  - id: github-status
+    name: GitHub Status
+    type: rss
+    url: https://www.githubstatus.com/history.rss
+    mode: all
+
+  - id: github-blog-security
+    name: GitHub Blog (Security)
+    type: rss
+    url: https://github.blog/security/feed/
+    mode: watchlist
+
+  # 以下は Statuspage 系の一般的な URL 形式。使っているサービスだけ有効にし、
+  # `npm run check-feeds` で取得できることを確認してください。
+  # - id: vercel-status
+  #   name: Vercel Status
+  #   type: rss
+  #   url: https://www.vercel-status.com/history.rss
+  #   mode: all
+  # - id: supabase-status
+  #   name: Supabase Status
+  #   type: rss
+  #   url: https://status.supabase.com/history.rss
+  #   mode: all

@@ -1,0 +1,1 @@
+{ "name": "root", "packageManager": "pnpm@10.0.0", "devDependencies": { "vitest": "1.0.0" } }

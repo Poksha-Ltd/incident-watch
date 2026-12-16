@@ -1,0 +1,14 @@
+{
+  "name": "poksha-security",
+  "description": "Security tooling for Claude Code by Poksha",
+  "owner": {
+    "name": "Poksha"
+  },
+  "plugins": [
+    {
+      "name": "incident-impact-check",
+      "source": "./plugins/incident-impact-check",
+      "description": "Check whether a security incident or supply-chain compromise affects your repositories (dependencies, CI, IaC, SaaS usage)"
+    }
+  ]
+}

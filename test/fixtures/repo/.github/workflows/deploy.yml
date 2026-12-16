@@ -1,0 +1,11 @@
+jobs:
+  d:
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3 # pinned
+      - uses: ./local-action
+      - uses: docker://alpine:3.20
+      - uses: aws-actions/configure-aws-credentials@v4
+      - run: vercel deploy --token ${{ secrets.VERCEL_TOKEN }}
+        env:
+          TF_API_TOKEN: ${{ secrets.TFE_TOKEN }}
