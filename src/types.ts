@@ -3,8 +3,10 @@ export type FeedMode = "all" | "watchlist";
 export interface FeedConfig {
   id: string;
   name: string;
-  type: "rss" | "github-advisories";
+  type: "rss" | "github-advisories" | "hn-search";
   url?: string;
+  /** hn-search のときの検索語 */
+  query?: string;
   mode: FeedMode;
 }
 

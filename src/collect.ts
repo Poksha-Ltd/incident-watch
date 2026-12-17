@@ -6,12 +6,26 @@ const USER_AGENT = "incident-watch (+https://github.com/Poksha-Ltd/incident-watc
 const parser = new Parser();
 
 export async function fetchText(url: string, headers: Record<string, string> = {}): Promise<string> {
-  const res = await fetch(url, {
-    headers: { "user-agent": USER_AGENT, ...headers },
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
-  return res.text();
+  // 一時的な失敗（タイムアウト、5xx、429）は少し待って1回だけやり直す
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { "user-agent": USER_AGENT, ...headers },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (res.ok) return await res.text();
+      const err = new Error(`HTTP ${res.status} ${res.statusText}`);
+      if (attempt === 0 && (res.status >= 500 || res.status === 429)) throw Object.assign(err, { retry: true });
+      throw err;
+    } catch (e) {
+      const retriable = (e as { retry?: boolean }).retry || (e as Error).name === "TimeoutError";
+      if (attempt === 0 && retriable) {
+        await new Promise((r) => setTimeout(r, 5_000));
+        continue;
+      }
+      throw e;
+    }
+  }
 }
 
 export function stripHtml(s: string): string {
@@ -71,9 +85,35 @@ export function parseGithubAdvisories(feed: FeedConfig, list: GhAdvisory[]): Ite
   });
 }
 
+interface HnHit {
+  objectID: string;
+  title?: string;
+  url?: string;
+  story_text?: string;
+  created_at: string;
+}
+
+/** Hacker News の検索 API（Algolia）の結果を Item にする */
+export function parseHnHits(feed: FeedConfig, hits: HnHit[]): Item[] {
+  return hits.map((h) => ({
+    id: makeId(feed.id, h.objectID),
+    feedId: feed.id,
+    feedName: feed.name,
+    mode: feed.mode,
+    title: (h.title ?? "(no title)").trim(),
+    link: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`,
+    published: new Date(h.created_at),
+    snippet: stripHtml(h.story_text ?? "").slice(0, 600),
+  }));
+}
+
 async function collectOne(feed: FeedConfig): Promise<Item[]> {
   if (feed.type === "rss") {
     return parseFeed(feed, await fetchText(feed.url!));
+  }
+  if (feed.type === "hn-search") {
+    const url = `https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=50&query=${encodeURIComponent(feed.query ?? "")}`;
+    return parseHnHits(feed, (JSON.parse(await fetchText(url)) as { hits: HnHit[] }).hits);
   }
   // GitHub Advisory Database（認証なしでも取得できるが、GITHUB_TOKEN があればレート制限が緩む）
   const headers: Record<string, string> = { accept: "application/vnd.github+json" };

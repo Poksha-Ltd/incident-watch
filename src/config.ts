@@ -11,6 +11,7 @@ export async function loadFeeds(path = process.env.FEEDS_PATH || "feeds.yaml"): 
       throw new Error(`feeds.yaml: id/name/type/mode は必須です: ${JSON.stringify(f)}`);
     }
     if (f.type === "rss" && !f.url) throw new Error(`feeds.yaml: ${f.id} に url がありません`);
+    if (f.type === "hn-search" && !f.query) throw new Error(`feeds.yaml: ${f.id} に query がありません`);
   }
   return feeds;
 }

@@ -236,3 +236,16 @@ test("手動指定の記事: HTML からタイトルと本文を取り出す", a
   assert.match(it.snippet, /Unauthorized access HashiCorp detected activity in HCP Terraform\./);
   assert.ok(!it.snippet.includes("menu") && !it.snippet.includes("var a"));
 });
+
+test("Hacker News の検索結果を Item にする", async () => {
+  const { parseHnHits } = await import("../src/collect.ts");
+  const f = { id: "hn", name: "HN", type: "hn-search" as const, query: "x", mode: "all" as const };
+  const [a, b] = parseHnHits(f, [
+    { objectID: "1", title: "Attack on HashiCorp", url: "https://example.com/a", created_at: "2026-12-13T00:00:00Z" },
+    { objectID: "2", title: "Ask HN", story_text: "<p>hello</p>", created_at: "2026-12-14T00:00:00Z" },
+  ]);
+  assert.equal(a.link, "https://example.com/a");
+  assert.equal(b.link, "https://news.ycombinator.com/item?id=2");
+  assert.equal(b.snippet, "hello");
+  assert.equal(a.published?.toISOString(), "2026-12-13T00:00:00.000Z");
+});

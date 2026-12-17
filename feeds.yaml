@@ -7,6 +7,7 @@
 # type:
 #   rss                … RSS 2.0 / RSS 1.0 (RDF) / Atom
 #   github-advisories  … GitHub Advisory Database（REST API、レビュー済みのみ）
+#   hn-search          … Hacker News の検索 API（query に検索語）
 #
 # 追加・変更したら `npm run check-feeds` で取得できるか確認してください。
 
@@ -37,10 +38,11 @@ feeds:
     url: https://www.bleepingcomputer.com/feed/
     mode: watchlist
 
+  # hnrss.org は GitHub Actions からだと 502 やタイムアウトが多いため、公式の検索 API（Algolia）を使う
   - id: hn-supply-chain
     name: Hacker News (supply chain)
-    type: rss
-    url: https://hnrss.org/newest?q=supply+chain+attack
+    type: hn-search
+    query: supply chain attack
     mode: all
 
   # --- 依存パッケージの脆弱性 ---
